@@ -1,0 +1,4 @@
+# 验证结果文件（包含运行时路径信息）
+results/*.json
+results/*.txt
+

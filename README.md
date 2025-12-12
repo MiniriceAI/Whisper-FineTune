@@ -6,7 +6,7 @@
 
 - 使用 LoRA (Low-Rank Adaptation) 进行高效微调
 - 结合 int8 量化降低显存需求
-- 仅使用 TwinkStart/WenetSpeech 数据集，支持完整或抽样训练
+- 目前使用 TwinkStart/WenetSpeech 数据集，支持完整或抽样训练，同时支持其他数据集的训练
 - 包含完整的训练和推理流程
 
 ## 文件说明
@@ -20,11 +20,12 @@
 
 1. **全局参数设置**: 配置模型路径、数据集、语言等参数
 2. **数据准备**:
-   - 仅使用 TwinkStart/WenetSpeech：加载 `test_net` 与 `test_meeting`，合并后按 80/20 划分
+   - 目前使用 TwinkStart/WenetSpeech：加载 `test_net` 与 `test_meeting`，合并后按 80/20 划分
    - 预处理数据（重命名 text→sentence，移除冗余字段，显式设定 16kHz）
    - 数据抽样（可选，用于冒烟）
    - 应用数据集处理（Dataset.map）
    - 自定义语音数据处理器
+   - 支持其他数据集：可通过修改 `download_dataset()` 函数和预处理逻辑适配其他数据集（如 Common Voice 等）
 3. **模型准备**:
    - 加载和处理 int8 精度 Whisper-Large-v2 模型
    - LoRA Adapter 参数配置
@@ -72,7 +73,7 @@ python train_whisper_lora.py
 - `model_dir`: 模型保存目录（默认: "models/whisperlargev2-asr-int8-full"）
 - `language`: 语言（默认: "Chinese (China)"）
 - `language_abbr`: 语言缩写（默认: "zh-CN"）
-- `dataset_name`: 数据集名称（默认: "TwinkStart/WenetSpeech"）
+- `dataset_name`: 数据集名称（默认: "TwinkStart/WenetSpeech"；可修改为其他数据集，需相应调整数据加载和预处理逻辑）
 - `batch_size`: 批次大小（默认: 4，便于在小数据集上快速跑通）
 - `train_samples`: 训练样本数（默认: 32，用于冒烟）
 - `val_samples`: 验证样本数（默认: 16，用于冒烟）
