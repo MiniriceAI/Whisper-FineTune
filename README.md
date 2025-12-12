@@ -6,12 +6,13 @@
 
 - 使用 LoRA (Low-Rank Adaptation) 进行高效微调
 - 结合 int8 量化降低显存需求
-- 支持完整数据集或抽样数据集训练
+- 仅使用 TwinkStart/WenetSpeech 数据集，支持完整或抽样训练
 - 包含完整的训练和推理流程
 
 ## 文件说明
 
 - `train_whisper_lora.py`: 主训练脚本，包含完整的训练流程
+- `train_whisper_lora_wenetspeech.ipynb`: Wenetspeech 适配的 Notebook 示例
 
 ## 训练流程
 
@@ -19,9 +20,9 @@
 
 1. **全局参数设置**: 配置模型路径、数据集、语言等参数
 2. **数据准备**:
-   - 下载数据集（Common Voice）
-   - 预处理数据（降采样、移除不必要字段）
-   - 数据抽样（演示需要）
+   - 仅使用 TwinkStart/WenetSpeech：加载 `test_net` 与 `test_meeting`，合并后按 80/20 划分
+   - 预处理数据（重命名 text→sentence，移除冗余字段，显式设定 16kHz）
+   - 数据抽样（可选，用于冒烟）
    - 应用数据集处理（Dataset.map）
    - 自定义语音数据处理器
 3. **模型准备**:
@@ -68,14 +69,19 @@ python train_whisper_lora.py
 在脚本中修改以下参数以适应你的需求：
 
 - `model_name_or_path`: 模型路径（默认: "openai/whisper-large-v2"）
-- `model_dir`: 模型保存目录（默认: "models/whisper-large-v2-asr-int8"）
+- `model_dir`: 模型保存目录（默认: "models/whisperlargev2-asr-int8-full"）
 - `language`: 语言（默认: "Chinese (China)"）
 - `language_abbr`: 语言缩写（默认: "zh-CN"）
-- `dataset_name`: 数据集名称（默认: "fsicoli/common_voice_15_0"）
-- `batch_size`: 批次大小（默认: 64）
-- `train_samples`: 训练样本数（默认: 640，用于演示）
-- `val_samples`: 验证样本数（默认: 320，用于演示）
-- `use_full_dataset`: 是否使用完整数据集（默认: False）
+- `dataset_name`: 数据集名称（默认: "TwinkStart/WenetSpeech"）
+- `batch_size`: 批次大小（默认: 4，便于在小数据集上快速跑通）
+- `train_samples`: 训练样本数（默认: 32，用于冒烟）
+- `val_samples`: 验证样本数（默认: 16，用于冒烟）
+- `use_full_dataset`: 是否使用完整数据集（默认: True；设为 False 时使用上述抽样规模）
+
+### 3.1 快速冒烟 vs 完整训练
+
+- 快速冒烟：将 `use_full_dataset=False`，保持默认 `train_samples=32`、`val_samples=16`，几分钟内验证流程。
+- 完整训练：保留默认 `use_full_dataset=True` 直接使用 WenetSpeech 全量（合并 test_net/test_meeting 后的 33k 条），可按需调大 `batch_size`、`num_train_epochs`。
 
 ### 4. 使用完整数据集训练
 
@@ -99,9 +105,9 @@ inference_with_pipeline(peft_model_inference, tokenizer_inference, feature_extra
 
 ## 注意事项
 
-1. **显存要求**: 使用 int8 量化后，显存需求大幅降低，但仍需要足够的 GPU 显存
-2. **训练时间**: 使用抽样数据（640 训练样本）在 NVIDIA T4 上大约需要 10-15 分钟
-3. **数据集下载**: 首次运行需要下载数据集，可能需要一些时间
+1. **显存要求**: 使用 int8 量化后，显存需求大幅降低，但完整 WenetSpeech 仍需充足显存
+2. **训练时间**: 默认全量 WenetSpeech（约 33k 样本）训练时间较长；若仅冒烟可将 `use_full_dataset=False` 改用 32/16 抽样。
+3. **数据集下载**: 首次运行需要下载 WenetSpeech，可能需要一定时间
 4. **模型保存**: 训练完成后，模型会保存到 `model_dir` 指定的目录
 
 ## LoRA 参数说明

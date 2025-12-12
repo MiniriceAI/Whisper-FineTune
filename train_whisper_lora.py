@@ -52,34 +52,23 @@ if os.environ.get("HF_HUB_ENABLE_HF_TRANSFER") == "1":
 # 1. 全局参数设置
 # ============================================================================
 model_name_or_path = "openai/whisper-large-v2"
-model_dir = "models/whisper-large-v2-asr-int8"
+model_dir = "models/whisperlargev2-asr-int8-full"
 
 language = "Chinese (China)"
 language_abbr = "zh-CN"
 language_decode = "chinese"
 task = "transcribe"
 
-# 数据集配置：支持多个数据集，按优先级顺序尝试
-# 如果第一个数据集失败，会自动尝试下一个
-# 注意：mozilla-foundation 的数据集需要将语言代码作为第二个参数传递
-dataset_configs = [
-    # 极小数据集，用于快速冒烟测试（仅有 validation split，会自动切分）
-    {"name": "hf-internal-testing/librispeech_asr_dummy", "lang": None, "trust_remote_code": False},
-    # Common Voice 数据集（完整训练使用）
-    {"name": "fsicoli/common_voice_15_0", "lang": language_abbr, "trust_remote_code": True},
-    {"name": "mozilla-foundation/common_voice_13_0", "lang": language_abbr, "trust_remote_code": False},
-    {"name": "mozilla-foundation/common_voice_12_0", "lang": language_abbr, "trust_remote_code": False},
-]
-dataset_name = dataset_configs[0]["name"]  # 默认使用第一个
+# 数据集配置：只使用 WenetSpeech
+dataset_name = "TwinkStart/WenetSpeech"
+batch_size = 4  # 小批次用于最小集冒烟
 
-batch_size = 4  # 先用较小 batch 便于在小数据集上快速跑通
-
-# 数据抽样参数（演示需要，保持较小数值便于快速验证流程）
+# 数据抽样参数（最小集测试）
 train_samples = 32
 val_samples = 16
 
 # 是否使用完整数据集（False 表示使用抽样数据）
-use_full_dataset = False
+use_full_dataset = True
 
 
 # ============================================================================
@@ -87,85 +76,41 @@ use_full_dataset = False
 # ============================================================================
 
 def download_dataset():
-    """下载数据集，支持自动回退到备用数据集，并兼容只有单一 split 的极小数据集"""
+    """下载 WenetSpeech（仅 test_* 分割），合并并划分训练/验证"""
     print("=" * 80)
-    print("步骤 1: 下载数据集")
+    print("步骤 1: 下载数据集 (WenetSpeech)")
     print("=" * 80)
     
-    common_voice = DatasetDict()
-    last_error = None
+    # 加载 test_net 与 test_meeting
+    print(f"正在加载数据集: {dataset_name}...")
+    print("加载 test_net 分割...")
+    test_net = load_dataset(dataset_name, split="test_net", trust_remote_code=True)
+    print(f"test_net 大小: {len(test_net)}")
     
-    # 尝试每个数据集配置，直到成功
-    for idx, cfg in enumerate(dataset_configs):
-        current_dataset = cfg["name"]
-        lang_code = cfg.get("lang")
-        need_trust_remote = cfg.get("trust_remote_code", False)
-        print(f"\n尝试数据集 {idx + 1}/{len(dataset_configs)}: {current_dataset} (语言: {lang_code})")
-        
-        try:
-            # 先不指定 split 加载，方便处理只有单一 split 的小型数据集
-            load_kwargs = {}
-            if need_trust_remote:
-                load_kwargs["trust_remote_code"] = True
-            
-            if lang_code is not None:
-                ds = load_dataset(current_dataset, lang_code, **load_kwargs)
-            else:
-                ds = load_dataset(current_dataset, **load_kwargs)
-            
-            available_splits = list(ds.keys())
-            if not available_splits:
-                raise RuntimeError("数据集没有可用的 split")
-            
-            # 选取训练集和验证集
-            train_split = "train" if "train" in ds else available_splits[0]
-            if "validation" in ds:
-                eval_split = "validation"
-            else:
-                # 如果没有 validation，就对训练集再切分
-                eval_split = None
-            
-            train_ds = ds[train_split]
-            if eval_split:
-                eval_ds = ds[eval_split]
-            else:
-                split_ds = train_ds.train_test_split(test_size=0.2, seed=42)
-                train_ds, eval_ds = split_ds["train"], split_ds["test"]
-            
-            common_voice["train"] = train_ds
-            common_voice["validation"] = eval_ds
-            
-            # 如果成功，更新全局变量并返回
-            global dataset_name
-            dataset_name = current_dataset
-            print(f"\n✓ 成功使用数据集: {current_dataset}")
-            print(f"训练集大小: {len(common_voice['train'])}")
-            print(f"验证集大小: {len(common_voice['validation'])}")
-            print(f"训练集第一个样本: {common_voice['train'][0]}")
-            
-            return common_voice
-            
-        except (FileNotFoundError, OSError, RuntimeError, Exception) as e:
-            error_msg = str(e)
-            last_error = e
-            print(f"✗ 数据集 {current_dataset} 加载失败: {error_msg[:200]}...")  # 截断长错误信息
-            
-            # 如果是最后一个数据集，抛出错误
-            if idx == len(dataset_configs) - 1:
-                print(f"\n所有数据集都加载失败。最后一个错误: {error_msg}")
-                print("\n可能的解决方案:")
-                print("1. 检查网络连接")
-                print("2. 检查 Hugging Face 访问权限")
-                print("3. 尝试手动下载数据集")
-                print("4. 检查数据集是否可用: https://huggingface.co/datasets")
-                raise RuntimeError(f"无法加载任何数据集。最后一个错误: {error_msg}") from e
-            
-            # 否则继续尝试下一个数据集
-            print(f"尝试下一个备用数据集...")
-            continue
+    print("加载 test_meeting 分割...")
+    test_meeting = load_dataset(dataset_name, split="test_meeting", trust_remote_code=True)
+    print(f"test_meeting 大小: {len(test_meeting)}")
     
-    # 如果所有数据集都失败（理论上不会到达这里）
-    raise RuntimeError(f"无法加载任何数据集。错误: {last_error}") from last_error
+    # 合并并重新划分 80/20
+    from datasets import concatenate_datasets
+    combined_dataset = concatenate_datasets([test_net, test_meeting])
+    print(f"合并后总大小: {len(combined_dataset)}")
+    
+    combined_dataset = combined_dataset.shuffle(seed=42)
+    split_dataset = combined_dataset.train_test_split(test_size=0.2, seed=42)
+    
+    common_voice = DatasetDict({
+        "train": split_dataset["train"],
+        "validation": split_dataset["test"],
+    })
+    
+    print(f"\n数据集分割完成:")
+    print(f"训练集大小: {len(common_voice['train'])}")
+    print(f"验证集大小: {len(common_voice['validation'])}")
+    print(f"\n训练集第一个样本:")
+    print(common_voice["train"][0])
+    
+    return common_voice
 
 
 def preprocess_dataset(common_voice):
@@ -174,7 +119,7 @@ def preprocess_dataset(common_voice):
     print("步骤 2: 预处理数据集")
     print("=" * 80)
     
-    # 兼容字段：部分数据集使用 text 字段，这里统一重命名为 sentence
+    # 兼容字段：将 text 重命名为 sentence
     def _normalize_columns(ds):
         cols = set(ds.column_names)
         if "text" in cols and "sentence" not in cols:
@@ -195,8 +140,8 @@ def preprocess_dataset(common_voice):
     common_voice["train"] = _remove_columns(common_voice["train"])
     common_voice["validation"] = _remove_columns(common_voice["validation"])
     
-    # 降采样音频数据：从 48kHz 降为 16kHz（Whisper 模型要求的采样率）
-    print("降采样音频数据: 48kHz -> 16kHz...")
+    # 降采样音频数据：WenetSpeech 已是 16kHz，仍显式设置
+    print("设置音频采样率为 16kHz...")
     common_voice = common_voice.cast_column("audio", Audio(sampling_rate=16000))
     
     print(f"预处理后的第一个样本: {common_voice['train'][0]}")

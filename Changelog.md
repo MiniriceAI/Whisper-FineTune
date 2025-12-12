@@ -12,3 +12,16 @@
 - 使用技术栈: Git。
 - 修改文件: .gitignore, Changelog.md。
 
+## 2025-12-12 - Session 3
+- 会话目的: 校对并更新 README 以反映当前训练脚本默认值和数据集策略。
+- 完成任务: README 增加数据集回退说明、Notebook 说明、快速冒烟与完整训练差异、默认参数（批次/样本/数据集）更新，并修正训练时间提示。
+- 关键决策: 强调极小数据集默认冒烟流程与 Common Voice 回退顺序以避免长时间等待。
+- 使用技术栈: Markdown。
+- 修改文件: README.md, Changelog.md。
+
+## 2025-12-12 - Session 4
+- 会话目的: 将训练脚本限定为 TwinkStart/WenetSpeech 数据集并在最小集上跑通流程，同时同步 Notebook 配置。
+- 完成任务: 更新 train_whisper_lora.py 仅使用 WenetSpeech，预处理对齐字段；保留最小样本抽样；成功在 32/16 样本上运行并生成模型检查点；Notebook 参数改为最小批次与样本规模。
+- 关键决策: 直接合并 test_net 与 test_meeting 并按 80/20 划分，使用 prepare_model_for_kbit_training 适配 peft 版本，batch_size 设为 4 以降低显存。
+- 使用技术栈: Python, transformers, datasets, peft, bitsandbytes, PyTorch。
+- 修改文件: train_whisper_lora.py, train_whisper_lora_wenetspeech.ipynb, Changelog.md。
