@@ -1,0 +1,8 @@
+torch==2.3.1
+transformers==4.44.2
+datasets==2.20.0
+peft==0.11.1
+accelerate==0.33.0
+bitsandbytes==0.44.1
+librosa==0.10.2
+hf_transfer==0.1.6  # 可选：用于加速 Hugging Face 模型下载

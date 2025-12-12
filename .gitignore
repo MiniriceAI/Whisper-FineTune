@@ -1,0 +1,62 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual environments and tooling
+.venv/
+venv/
+.env
+.env.*
+.envrc
+.cache/
+.mypy_cache/
+.pytest_cache/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Models and checkpoints
+models/
+whisper-large-v2-asr-int8/
+checkpoint-*/
+checkpoints/
+runs/
+outputs/
+logs/
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.safetensors
+*.onnx
+*.npz
+
+# Training artifacts
+trainer_state.json
+training_args.bin
+*.log
+*.tmp
+
+# Audio/media assets
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.opus
+*.mp4
+*.m4a
+*.webm
+
+# Hugging Face cache
+huggingface/
